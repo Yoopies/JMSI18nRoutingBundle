@@ -78,7 +78,7 @@ matter.
 | | before | after |
 |---|---|---|
 | PHP | `^7.4 \|\| ^8.0` | `^8.2` |
-| Symfony | `^4.0 \|\| ^5.0 \|\| ^6.0` | `^5.4 \|\| ^6.0` |
+| Symfony | `^4.0 \|\| ^5.0 \|\| ^6.0` | `^5.4 \|\| ^6.0 \|\| ^7.0` |
 
 PHP 8.2 matches what the application already requires. Symfony 4.x and 5.0-5.3 are gone.
 

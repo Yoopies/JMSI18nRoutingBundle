@@ -1,10 +1,6 @@
 framework:
     secret: test
     test: ~
-    # doctrine/annotations only comes in as a transitive dependency, so annotations are off by
-    # default. The test controller relies on them for @Route and @Template.
-    annotations:
-        enabled: true
     session:
         # "storage_id" was dropped in Symfony 6; the factory equivalent works on 5.4 too.
         storage_factory_id: session.storage.factory.mock_file
