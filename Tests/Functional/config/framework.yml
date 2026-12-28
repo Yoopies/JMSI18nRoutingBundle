@@ -2,7 +2,6 @@ framework:
     secret: test
     test: ~
     session:
-        # "storage_id" was dropped in Symfony 6; the factory equivalent works on 5.4 too.
         storage_factory_id: session.storage.factory.mock_file
     translator:
         enabled: true

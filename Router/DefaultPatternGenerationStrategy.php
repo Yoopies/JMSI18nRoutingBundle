@@ -3,7 +3,6 @@
 namespace JMS\I18nRoutingBundle\Router;
 
 use Symfony\Component\Routing\RouteCollection;
-use Symfony\Component\Translation\LoggingTranslator;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Translation\TranslatorBagInterface;
 use Symfony\Component\Routing\Route;
@@ -44,10 +43,9 @@ class DefaultPatternGenerationStrategy implements PatternGenerationStrategyInter
     {
         $patterns = array();
         foreach ($route->getOption('i18n_locales') ?: $this->locales as $locale) {
-            // Check if translation exists in the translation catalogue to avoid errors being logged by 
-            // the new LoggingTranslator of Symfony 2.6. However, the LoggingTranslator did not implement
-            // the interface until Symfony 2.6.5, so an extra check is needed.
-            if ($this->translator instanceof TranslatorBagInterface || $this->translator instanceof LoggingTranslator) {
+            // Check if translation exists in the translation catalogue to avoid errors being logged by
+            // the LoggingTranslator.
+            if ($this->translator instanceof TranslatorBagInterface) {
                 // Check if route is translated.
                 if (!$this->translator->getCatalogue($locale)->has($routeName, $this->translationDomain)) {
                     // No translation found.
