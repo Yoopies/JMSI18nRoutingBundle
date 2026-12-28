@@ -1,5 +1,13 @@
 # Upgrade
 
+## From 4.1 to 4.2
+
+* PHP 8.4 and Symfony 6.4 are now the minimum versions.
+* `I18nRouter` extends `Symfony\Component\Routing\Router` instead of FrameworkBundle's router, which
+  is final since Symfony 7.1. The constructor takes the same arguments, so subclasses and service
+  definitions keep working. Only code checking for an instance of
+  `Symfony\Bundle\FrameworkBundle\Routing\Router` has to be updated.
+
 ## From the `perf-upgrade` branch to `perf-upgrade-native-naming`
 
 ### Route names changed

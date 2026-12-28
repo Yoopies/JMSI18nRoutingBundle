@@ -19,7 +19,6 @@
 namespace JMS\I18nRoutingBundle;
 
 use JMS\I18nRoutingBundle\DependencyInjection\JMSI18nRoutingExtension;
-use Symfony\Component\DependencyInjection\Compiler\ResolveDefinitionTemplatesPass;
 use JMS\I18nRoutingBundle\DependencyInjection\Compiler\SetRouterPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;

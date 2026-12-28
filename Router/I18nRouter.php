@@ -20,21 +20,25 @@ namespace JMS\I18nRoutingBundle\Router;
 
 use JMS\I18nRoutingBundle\Exception\NotAcceptableLanguageException;
 
-use Symfony\Component\Routing\Matcher\RequestMatcherInterface;
+use Psr\Container\ContainerInterface as PsrContainerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Bundle\FrameworkBundle\Routing\Router;
+use Symfony\Bundle\FrameworkBundle\Routing\Router as FrameworkRouter;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\CacheWarmer\WarmableInterface;
+use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\Router;
 
 /**
  * I18n Router implementation.
  *
  * @author Johannes M. Schmitt <schmittjoh@gmail.com>
  */
-class I18nRouter extends Router
+class I18nRouter extends Router implements WarmableInterface
 {
     private $hostMap = array();
     private $i18nLoaderId;
@@ -43,19 +47,36 @@ class I18nRouter extends Router
     private $localeResolver;
 
     /**
-     * Constructor.
+     * Only used to load the original routes and resolve the container parameters they contain.
      *
-     * The only purpose of this is to make the container available in the sub-class
-     * since it is declared private in the parent class.
-     *
-     * The parameters are not listed explicitly here because they are different for
-     * Symfony 2.0 and 2.1. If we did list them, it would make this class incompatible
-     * with one of both versions.
+     * FrameworkBundle's router is final, so it is wrapped rather than extended. Matching and
+     * generating must stay in this class: they are compiled from getRouteCollection(), which has to
+     * return the localized routes.
      */
-    public function __construct()
-    {
-        call_user_func_array(array('Symfony\Bundle\FrameworkBundle\Routing\Router', '__construct'), func_get_args());
-        $this->container = func_get_arg(0);
+    private FrameworkRouter $originalRouter;
+
+    /**
+     * Takes the same arguments as FrameworkBundle's router, whose service definition is inherited.
+     * The parent constructor is not called on purpose: it requires a loader, while the routes are
+     * loaded lazily by the wrapped router.
+     */
+    public function __construct(
+        ContainerInterface $container,
+        mixed $resource,
+        array $options = [],
+        ?RequestContext $context = null,
+        ?PsrContainerInterface $parameters = null,
+        ?LoggerInterface $logger = null,
+        ?string $defaultLocale = null,
+    ) {
+        $this->container = $container;
+        $this->resource = $resource;
+        $this->context = $context ?? new RequestContext();
+        $this->logger = $logger;
+        $this->defaultLocale = $defaultLocale;
+        $this->setOptions($options);
+
+        $this->originalRouter = new FrameworkRouter($container, $resource, $options, $this->context, $parameters, $logger, $defaultLocale);
     }
 
     public function setLocaleResolver(LocaleResolverInterface $resolver)
@@ -170,31 +191,42 @@ class I18nRouter extends Router
 
     public function getRouteCollection(): RouteCollection
     {
-        $collection = parent::getRouteCollection();
-
-        return $this->container->get($this->i18nLoaderId)->load($collection);
+        return $this->container->get($this->i18nLoaderId)->load($this->getOriginalRouteCollection());
     }
 
     public function getOriginalRouteCollection()
     {
-        return parent::getRouteCollection();
+        return $this->originalRouter->getRouteCollection();
     }
 
     /**
-     * To make compatible with Symfony <2.4
-     *
-     * @inheritDoc
+     * Same as FrameworkBundle's router, but dumps the localized routes.
+     */
+    public function warmUp(string $cacheDir, ?string $buildDir = null): array
+    {
+        if (null === $currentDir = $this->getOption('cache_dir')) {
+            return []; // skip warmUp when router doesn't use cache
+        }
+
+        // The router cache moved from the cache directory to the build directory in Symfony 7.1
+        $this->setOption('cache_dir', Kernel::VERSION_ID >= 70100 ? $buildDir ?? $cacheDir : $cacheDir);
+        $this->getMatcher();
+        $this->getGenerator();
+
+        $this->setOption('cache_dir', $currentDir);
+
+        return [
+            $this->getOption('generator_class'),
+            $this->getOption('matcher_class'),
+        ];
+    }
+
+    /**
+     * {@inheritdoc}
      */
     public function matchRequest(Request $request): array
     {
-        $matcher = $this->getMatcher();
-        $pathInfo = $request->getPathInfo();
-        if (!$matcher instanceof RequestMatcherInterface) {
-            // fallback to the default UrlMatcherInterface
-            return $this->matchI18n($matcher->match($pathInfo), $pathInfo);
-        }
-
-        return $this->matchI18n($matcher->matchRequest($request), $pathInfo);
+        return $this->matchI18n(parent::matchRequest($request), $request->getPathInfo());
     }
 
     private function matchI18n(array $params, $url)
@@ -317,13 +349,6 @@ class I18nRouter extends Router
      */
     private function getRequest()
     {
-        $request = null;
-        if ($this->container->has('request_stack')) {
-            $request = $this->container->get('request_stack')->getCurrentRequest();
-        } elseif (method_exists($this->container, 'isScopeActive') && $this->container->isScopeActive('request')) {
-            $request = $this->container->get('request');
-        }
-
-        return $request;
+        return $this->container->has('request_stack') ? $this->container->get('request_stack')->getCurrentRequest() : null;
     }
 }
